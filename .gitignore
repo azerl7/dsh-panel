@@ -1,0 +1,29 @@
+# 本地操作手册与打包件，不该进仓库
+发布命令.md
+*.zip
+
+# 本脚本的备份与临时产物
+*.bak
+*.bak2
+*.ansi.bat
+dsh-panel-hidden.vbs
+dsh-web-hidden.vbs
+*.log
+
+# 万一在本目录跑过脚本产生的备份目录
+.dsh-backup-*/
+.dsh-archive/
+backup/
+
+# 编辑器 / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+.DS_Store
