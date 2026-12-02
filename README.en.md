@@ -122,9 +122,9 @@ dsh-panel.bat debug              :: diagnostic mode, echoes every command
 Exit codes: **0 = target state reached, 1 = failure**.
 When calling from another batch file, **always prefix with `call`**.
 
-## ⚠️ Important: file encoding
+## ⚠️ Important: file encoding and line endings
 
-**`dsh-panel.bat` must be ANSI/GBK (code page 936).**
+**`dsh-panel.bat` must be ANSI/GBK (code page 936) **and** use CRLF line endings.**
 
 Chinese text looking like mojibake **on the GitHub web page is normal** — the repo stores the raw GBK bytes, and the
 downloaded file is correct.

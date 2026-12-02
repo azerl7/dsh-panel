@@ -1,0 +1,10 @@
+# .bat 必须以 CRLF 行尾在 Windows 上运行 —— cmd 解析 LF-only 的批处理时，
+# 多行括号块和 goto 都可能出错。
+# 这里强制：入库规范化为 LF（仓库 diff 干净），检出强制 CRLF（拿到就能跑）。
+# 该属性优先级高于本地 core.autocrlf 设置，clone 下来一定是 CRLF。
+*.bat text eol=crlf
+
+# 其余文本文件统一 LF
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

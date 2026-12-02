@@ -145,9 +145,9 @@ dsh-panel.bat
 
 退出码：**0 = 目标状态达成，1 = 失败**。
 
-## ⚠️ 重要：文件编码
+## ⚠️ 重要：文件编码与行尾
 
-**`dsh-panel.bat` 必须是 ANSI/GBK（代码页 936）。**
+**`dsh-panel.bat` 必须是 ANSI/GBK（代码页 936）+ CRLF 行尾。**
 
 GitHub 网页上中文显示成乱码是**正常的** —— 仓库里存的就是 GBK 原始字节，下载下来是好的。
 
@@ -157,6 +157,34 @@ GitHub 网页上中文显示成乱码是**正常的** —— 仓库里存的就�
 - 运行 `dsh-panel.bat doctor`，脚本会**自动生成一份 ANSI 副本** `dsh-panel-ansi.bat`，改用那个即可
 
 > 这是 cmd 的老毛病：用 GBK 解 UTF-8 会把多字节截断，碎片被当成命令执行。
+
+### 行尾也必须是 CRLF
+
+cmd 解析**纯 LF 行尾**的批处理文件时，多行括号块（`if ( ... )`）和 `goto :label`
+都可能出错 —— 表现就是「菜单里选某一项，窗口直接闪掉」。
+
+本仓库已经用 `.gitattributes` 做了强制：
+
+```
+*.bat text eol=crlf
+```
+
+所以 `git clone` 下来一定是 CRLF，**不用自己改**。
+但如果你是在 Windows 上**新建**或**用编辑器另存**这个文件，
+一定要确认两件事：
+
+| 项 | 必须是 |
+|---|---|
+| 编码 | ANSI / GBK（代码页 936） |
+| 行尾 | CRLF |
+
+VS Code 用户：右下角把编码设成 **GBK (Code Page 936)**、行尾设成 **CRLF**，
+并在 `settings.json` 里加上：
+
+```json
+"files.associations": { "*.bat": "bat" },
+"files.eol": "\r\n"
+```
 
 ## 兼容性
 
