@@ -1,5 +1,5 @@
 <div align="center">
-
+·
 # dsh-panel.bat
 
 **The Windows management panel for DeepSeek Harness (dsh) — zero-window, auto-start, fully-managed background service**
