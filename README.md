@@ -4,7 +4,7 @@
 
 **DeepSeek Harness (dsh) 的 Windows 管理面板 —— 零窗口、开机自启、可视化管控的后台常驻服务**
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows)](https://learn.microsoft.com/windows)
 [![Shell: Batch](https://img.shields.io/badge/script-Batch-informational.svg)](dsh-panel.bat)
 
@@ -108,7 +108,7 @@ dsh-panel.bat
     [14] 安装插件      按包名装（依赖 pnpm）
     [15] 删除插件      按包名卸载（先备份 profile 配置）
 
-卸  [16] 卸载 / 清理   卸载本体 / 清数据 / 管备份
+卸  [16] 卸载 / 清理   卸载本体 / 清数据 / 删备份
 
 诊  [17] 环境体检      权限 / dsh 路径 / pnpm / MOTW / 端口
 
@@ -138,7 +138,7 @@ dsh-panel.bat
 | `dsh-panel.bat update [渠道]` | 更新 dsh（更新前自动备份，可回滚） |
 | `dsh-panel.bat pluginadd <包名>` | 安装插件 |
 | `dsh-panel.bat remove <包名>` | 卸载插件 |
-| `dsh-panel.bat uninstall` | 卸载本体 / 清理数据 / 管备份 |
+| `dsh-panel.bat uninstall` | 卸载本体 / 清理数据 / 删备份（入口里可只选「管理备份」）|
 | `dsh-panel.bat doctor` | 环境体检（含编码自检、路径体检） |
 | `dsh-panel.bat selftest` | 脚本自检 |
 | `dsh-panel.bat debug` | 诊断模式，逐条回显（排查闪退用） |
@@ -255,13 +255,24 @@ dsh 处于开发者预览阶段，官方明确说明「未来将出现破坏兼�
 
 ## 许可
 
-[GNU Affero General Public License v3.0](LICENSE) © 2026 azerl7
+[Apache License 2.0](LICENSE) © 2026 azerl7
 
-本项目采用 **AGPL-3.0**（GNU Affero General Public License v3.0）。
+本项目采用 **Apache-2.0**。
 
-> AGPL 要求：修改本程序并通过网络让用户与之交互时，必须向这些用户提供
-> 修改后的源码。对本项目而言，源码就是那个 `dsh-panel.bat` 本身，
-> 所以只要在 GitHub 上公开，条件天然满足。
->
-> dsh 本体是 DeepSeek 的项目，采用 **MIT** 许可，两者互不冲突 ——
-> 本脚本只是以独立进程调用 dsh，没有链接或修改它的代码。
+选它而不是 GPL/AGPL，对使用者来说差别很实际：
+
+| | Apache-2.0 | AGPL-3.0 |
+|---|---|---|
+| 能不能塞进闭源商业产品 | ✅ **可以** | ❌ 必须同样开源 |
+| 专利授权 | ✅ **§3 明确授权专利** | ❌ 没有 |
+| 网络使用条款 | ❌ 没有 | ✅ §13 有传染性 |
+| 分发时必须带 | LICENSE 原文、NOTICE、版权声明、标注修改 | 同上，且传染性更强 |
+
+**对本项目的实际约束**：
+
+- 分发时要带上 `LICENSE`（仓库已有）、`NOTICE`（仓库已有）和版权声明
+- 改了代码要**标注修改**（写清楚改了啥即可）
+- **没有任何传染性** —— 你可以把它放进闭源产品里分发
+
+dsh 本体是 DeepSeek 的项目，采用 **MIT** 许可，两者互不冲突 ——
+本脚本只是以独立进程调用 dsh，没有链接或修改它的代码。

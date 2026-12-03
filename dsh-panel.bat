@@ -7,17 +7,17 @@ rem  dsh-panel.bat  --  DeepSeek Harness (dsh) Windows 管理面板
 rem
 rem  Copyright (C) 2026  azerl7
 rem
-rem  This program is free software: you can redistribute it and/or modify
-rem  it under the terms of the GNU Affero General Public License as published by
-rem  the Free Software Foundation, version 3.
+rem  Licensed under the Apache License, Version 2.0 (the "License");
+rem  you may not use this file except in compliance with the License.
+rem  You may obtain a copy of the License at
 rem
-rem  This program is distributed in the hope that it will be useful,
-rem  but WITHOUT ANY WARRANTY; without even the implied warranty of
-rem  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-rem  GNU Affero General Public License for more details.
+rem      http://www.apache.org/licenses/LICENSE-2.0
 rem
-rem  You should have received a copy of the GNU Affero General Public License
-rem  along with this program.  If not, see https://www.gnu.org/licenses/.
+rem  Unless required by applicable law or agreed to in writing, software
+rem  distributed under the License is distributed on an "AS IS" BASIS,
+rem  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+rem  See the License for the specific language governing permissions and
+rem  limitations under the License.
 rem
 rem  dsh-panel 是第三方工具，与 DeepSeek 官方无关联。
 rem
@@ -166,7 +166,7 @@ echo         [13] 更新 dsh      升级前自动备份，可回滚
 echo         [14] 安装插件      按包名装（依赖 pnpm）
 echo         [15] 删除插件      按包名卸载（先备份 profile 配置）
 echo.
-echo     卸  [16] 卸载 / 清理   卸载本体 / 清数据 / 管备份
+echo     卸  [16] 卸载 / 清理   卸载本体 / 清数据 / 删备份
 echo.
 echo     诊  [17] 环境体检      权限 / dsh 路径 / pnpm / MOTW / 端口
 echo.
@@ -1297,6 +1297,7 @@ echo.
 echo  即将卸载: !RMPKG!
 echo  profile : %PROFILE%
 echo.
+echo    提示: 想清理历史备份请选菜单 [16]
 set "ANS="
 set /p "ANS=     确认?（y/N）: "
 if /i not "!ANS!"=="y" (
@@ -1420,11 +1421,40 @@ echo     直接删   不备份直接删
 echo   真正删除前会再确认一次。
 echo   DSH_HOME : %DSH_HOME%
 echo.
-echo   [1] 开始
+echo   [1] 卸载 dsh 本体 / 清理数据
+echo   [2] 只管理历史备份        查看 / 逐个删除，不用卸载任何东西
 echo   [0] 返回
 set "UIN="
 set /p "UIN=     请输入: "
 if "!UIN!"=="1" goto :u_step1
+if "!UIN!"=="2" goto :u_bkon
+goto :after
+
+
+rem ------------------------------------------------------------------
+rem  独立入口：只管备份，不卸载任何东西
+rem ------------------------------------------------------------------
+
+
+:u_bkon
+echo.
+call :u_bk_manage "历史备份管理"
+if not defined BKON (
+    echo.
+    echo [DSH] 没有勾选任何备份，未删除任何东西。
+    goto :after
+)
+echo.
+echo [DSH] 即将删除上面勾选的备份，删了就没了。
+set "ANS="
+set /p "ANS=     确认?（y/N）: "
+if /i not "!ANS!"=="y" (
+    echo [DSH] 已取消。
+    goto :after
+)
+call :u_delete_backups
+echo.
+echo [DSH] 备份清理完成。
 goto :after
 
 
@@ -1487,6 +1517,21 @@ rem ------------------------------------------------------------------
 
 
 :u_step2
+call :u_bk_manage "第 2 步 / 共 3 步 · 历史备份"
+goto :u_step3
+
+
+rem ------------------------------------------------------------------
+rem  备份管理：列出所有历史备份，逐个勾选要删的
+rem    入参 : %1 = 界面标题
+rem    出参 : BKON —— 勾选了的备份路径（用 | 分隔），空 = 一个都没勾
+rem    退出 : 回车结束勾选并返回调用方
+rem ------------------------------------------------------------------
+
+
+:u_bk_manage
+set "BKTITLE=%~1"
+if not defined BKTITLE set "BKTITLE=历史备份管理"
 set "BKCNT=0"
 set "BKON="
 rem  只扫一次并缓存 —— 每次重画都重扫的话顺序会变，勾选就错位了
@@ -1497,22 +1542,22 @@ for /f "usebackq tokens=1,2,3 delims=#" %%a in (`powershell -NoProfile -Command 
     set "BKC!BKCNT!=%%c"
 )
 
-:u_step2_loop
+:u_bk_manage_loop
 if not defined DBG cls
 echo.
-echo  ==================== 第 2 步 / 共 3 步 ====================
-echo   历史备份：勾选 = 删掉它，不勾 = 保留
-echo   输入编号切换，a 全选删除，n 全保留，直接回车进入下一步
+echo  ==================== !BKTITLE! ====================
+echo   勾选 = 删掉它，不勾 = 保留
+echo   输入编号切换，a 全选删除，n 全保留，直接回车结束
 echo.
 if !BKCNT! EQU 0 echo     没有找到历史备份。
 if !BKCNT! GTR 0 for /l %%i in (1,1,!BKCNT!) do call :u_bkmark %%i "!BKN%%i!" "!BKS%%i!" "!BKC%%i!"
 set "UIN="
 set /p "UIN=     请输入: "
-if "!UIN!"=="" goto :u_step3
+if "!UIN!"=="" goto :eof
 if /i "!UIN!"=="a" call :u_bkall 1
 if /i "!UIN!"=="n" call :u_bkall 0
 if not "!UIN!"=="" call :u_bkhandle "!UIN!"
-goto :u_step2_loop
+goto :u_bk_manage_loop
 
 
 rem ------------------------------------------------------------------
@@ -1565,11 +1610,13 @@ echo.
 echo   2. 备份标记为「备份后删」的项
 call :u_backup_marked
 echo.
-echo   3. 把备份搬到 archive，卸载完备份还在
-call :u_archive
-echo.
-echo   4. 删除勾选的历史备份
+rem     顺序很关键：先删勾选的（按搬家前的真实路径删），再搬剩下的。
+rem     反过来的话路径已经变了，删不到，等于没删。
+echo   3. 删除勾选的历史备份
 call :u_delete_backups
+echo.
+echo   4. 把剩下的备份搬到 archive，卸载完备份还在
+call :u_archive
 echo.
 echo   5. 删除各项数据
 set "UOP=del"

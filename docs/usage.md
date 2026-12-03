@@ -630,9 +630,9 @@ dsh-panel.bat remove @jeremy9682/dsh-skill-pack
 
 给 `$DSH_HOME` 拍一份快照，产物落在**官方 backup 类别** `$DSH_HOME/backup/<时间戳>/`。
 
-@@BT@@@@BT@@@@BT@@cmd
+```cmd
     dsh-panel.bat backup            :: 交互选范围
-@@BT@@@@BT@@@@BT@@
+```
 
 三个范围：
 
@@ -644,9 +644,9 @@ dsh-panel.bat remove @jeremy9682/dsh-skill-pack
 
 每次备份都会写一份 `备份说明.txt`（时间、DSH_HOME、范围），并打印**统一回滚命令**：
 
-@@BT@@@@BT@@@@BT@@cmd
+```cmd
 robocopy "<备份目录>" "%DSH_HOME%" /E /R:1 /W:1
-@@BT@@@@BT@@@@BT@@
+```
 
 不带 `/MIR` —— 只覆盖不删多余，回滚时不会误删新文件。
 
@@ -656,11 +656,22 @@ robocopy "<备份目录>" "%DSH_HOME%" /E /R:1 /W:1
 
 ## 卸载 / 清理（菜单 [16]）
 
-@@BT@@@@BT@@@@BT@@cmd
+```cmd
     dsh-panel.bat uninstall
-@@BT@@@@BT@@@@BT@@
+```
 
-三步向导，**每项三个状态**，输入编号循环切换：
+进入后有两个入口：
+
+| 选项 | 做什么 |
+|---|---|
+| **[1] 卸载 dsh 本体 / 清理数据** | 走完整的三步向导（下面详述） |
+| **[2] 只管理历史备份** | **只查看 / 逐个删除历史备份，不用卸载任何东西** |
+
+> 只想清几个旧备份、又不想动 dsh 本体时，用 **[2]** 就行。
+
+### 三步向导
+
+每项三个状态，输入编号循环切换：
 
 | 状态 | 含义 |
 |---|---|
@@ -670,7 +681,7 @@ robocopy "<备份目录>" "%DSH_HOME%" /E /R:1 /W:1
 
 十项：
 
-@@BT@@@@BT@@@@BT@@
+```
   1. dsh 本体         卸载全局包 @deepseek-ai/dsh + dsh 命令
   2. 配置层           .env / cordis.patch.yml / AGENTS.md / skills
   3. 登录凭据         .credentials.yaml / settings.yaml
@@ -681,7 +692,7 @@ robocopy "<备份目录>" "%DSH_HOME%" /E /R:1 /W:1
   8. 缓存             cache / speech-to-text
   9. 登录自启         启动文件夹里的 DSH-Panel.vbs
  10. 脚本临时文件     %TEMP%\dsh-panel-hidden.vbs
-@@BT@@@@BT@@@@BT@@
+```
 
 - **默认只清 1、9、10**（本体 + 自启 + 临时文件），其余保留 —— 也就是「只卸程序，数据留着」
 - 第 1 项本体只有两态（保留 / 直接删），备份全局包没意义
@@ -690,7 +701,7 @@ robocopy "<备份目录>" "%DSH_HOME%" /E /R:1 /W:1
 
 ### 历史备份管理
 
-第 2 步会列出**所有**历史备份，逐个勾选：
+第 2 步会列出**所有**历史备份，逐个勾选（也可以从入口的 **[2]** 直接进来）：
 
 - `$DSH_HOME/backup/*`（官方位置）
 - `%USERPROFILE%/.dsh-backup-*`（旧版本留下的）
