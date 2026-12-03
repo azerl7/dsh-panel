@@ -4,7 +4,7 @@
 
 **The Windows management panel for DeepSeek Harness (dsh) — zero-window, auto-start, fully-managed background service**
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows)](https://learn.microsoft.com/windows)
 [![Shell: Batch](https://img.shields.io/badge/script-Batch-informational.svg)](dsh-panel.bat)
 
@@ -182,14 +182,25 @@ Read the script before running it — especially `[16] 卸载 / 清理`.
 
 ## License
 
-[GNU Affero General Public License v3.0](LICENSE) © 2026 azerl7
+[Apache License 2.0](LICENSE) © 2026 azerl7
 
-This project is licensed under **AGPL-3.0**.
+This project is licensed under **Apache-2.0**.
 
-> AGPL requires that modified versions offered over a network also offer their
-> source. For this project the source *is* the `dsh-panel.bat` file itself, so
-> publishing it on GitHub already satisfies the condition.
->
-> dsh itself is a DeepSeek project under the **MIT** license; the two do not
-> conflict — this script invokes dsh as a separate process and does not link or
-> modify its code.
+Why not GPL/AGPL — the practical differences for anyone using it:
+
+| | Apache-2.0 | AGPL-3.0 |
+|---|---|---|
+| Can it go into a closed-source commercial product | ✅ **yes** | ❌ must stay open source |
+| Patent grant | ✅ **§3 grants patents** | ❌ none |
+| Network-use clause | ❌ none | ✅ §13 is copyleft |
+| Must ship | LICENSE text, NOTICE, copyright notice, change notices | the same, plus stronger copyleft |
+
+**What this actually requires of you**:
+
+- Ship `LICENSE` (already in this repo), `NOTICE` (already here) and the copyright notice
+- **Note your changes** when you modify it (the commit message is enough)
+- There is **no** copyleft — feel free to ship it inside a closed-source product
+
+dsh itself is a separate DeepSeek project under the **MIT** license; the two do not
+conflict — this script invokes dsh as a separate process and does not link or
+modify its code.
