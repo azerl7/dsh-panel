@@ -395,6 +395,18 @@ dsh-panel.bat update 0.2.2-rc.5   :: 钉死某个版本
 
 > 实现上调 `node -e` 做比较，不依赖额外包 —— 能跑 dsh 就一定装过 node。
 
+#### 查不到版本号时照样能更新
+
+版本信息是从 npm 现查的，网络不通就查不到。这时候**不会卡住**：
+
+- 选 [1]/[2]/[3] 时会自动**回退成标签名**（`latest` / `next` / `alpha`），
+  而 `npm install -g @deepseek-ai/dsh@latest` 对 npm 是合法目标 —— **npm 自己会去解析这个标签**
+- 也可以选 [4] 直接手写版本号
+- 命令行更省事：`dsh-panel.bat update latest` / `dsh-panel.bat update alpha`
+
+版本号本身用 `npm dist-tag ls` 读（纯文本，一行一个「标签: 版本号」），
+不解析 JSON —— 免得 npm 多打一行什么提示就把整个解析搞挂。
+
 ### ⚠️ 两个必须知道的坑
 
 **1. `latest` 不一定是最新的，要看 npm 上的 dist-tags**

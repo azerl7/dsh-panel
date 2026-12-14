@@ -123,7 +123,7 @@ rem  dsh 退出时它也跟着结束，不留孤儿进程。
 chcp 936 >nul
 cd /d "%~dp0"
 "%DSH_CMD%" web --no-open --port %PORT% > "%LOG%" 2>&1
-goto :eof
+exit /b
 rem ===================================================================
 rem  交互式菜单
 rem ===================================================================
@@ -246,7 +246,7 @@ goto :menu
 :m_exit
 echo.
 echo     已退出。
-goto :eof
+exit /b
 
 
 :m_open
@@ -557,11 +557,11 @@ mkdir "!UPBK!" >nul 2>&1
 if not exist "!UPBK!" (
     echo [DSH] !! 备份目录建不出来: !UPBK!
     set "RC=1"
-    goto :eof
+    exit /b
 )
 set "UPBKOK=1"
 echo       备份目录: !UPBK!
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -570,14 +570,14 @@ rem ------------------------------------------------------------------
 
 
 :bk_add
-if not exist "%~1" goto :eof
+if not exist "%~1" exit /b
 if exist "%~1\" (
     robocopy "%~1" "!UPBK!\~2" /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul 2>&1
 ) else (
     if not exist "!UPBK!\~2" mkdir "!UPBK!\~2" >nul 2>&1
     copy /y "%~1" "!UPBK!\~2\" >nul 2>&1
 )
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -586,7 +586,7 @@ rem ------------------------------------------------------------------
 
 
 :bk_end
-if not defined UPBK goto :eof
+if not defined UPBK exit /b
 > "!UPBK!\备份说明.txt" echo dsh-panel.bat 备份
 >> "!UPBK!\备份说明.txt" echo 时间: !UPTS!
 >> "!UPBK!\备份说明.txt" echo DSH_HOME: %DSH_HOME%
@@ -595,7 +595,7 @@ echo.
 echo   备份完成: !UPBK!
 echo   回滚命令:
 echo     robocopy "!UPBK!" "%DSH_HOME%" /E /R:1 /W:1
-goto :eof
+exit /b
 :start
 echo.
 if "%DSH_MISSING%"=="1" (
@@ -1053,23 +1053,23 @@ rem     装完先重新定位一次 dsh —— 本进程启动时它可能还没装、或不在 PATH 上
 call :resolve_dsh
 call :up_version
 set "NEWVER="
-if not "'!CURVER!'"=="" set "NEWVER=!CURVER!"
+if not "!CURVER!"=="" set "NEWVER=!CURVER!"
 echo.
 echo [6/6] 更新完成
-if "'!OLDVER!'"=="" (
+if "!OLDVER!"=="" (
     echo       旧版本 : 读不到 ^(之前就没定位到 dsh，跳过版本对比^)
 ) else (
     echo       旧版本 : !OLDVER!
 )
-if "'!NEWVER!'"=="" (
+if "!NEWVER!"=="" (
     echo       新版本 : 读不到 ^(装完没在预期位置找到 package.json^)
 ) else (
     echo       新版本 : !NEWVER!
 )
-if not "'!OLDVER!'"=="" if not "'!NEWVER!'"=="" if not "'!OLDVER!'"=="'!NEWVER!'" echo       -> 版本已变化
+if not "!OLDVER!"=="" if not "!NEWVER!"=="" if not "!OLDVER!"=="!NEWVER!" echo       -> 版本已变化
 echo.
-if not "'!OLDVER!'"=="" echo       要回滚: npm install -g @deepseek-ai/dsh@!OLDVER!
-if "'!OLDVER!'"=="" echo       ^(旧版本号读不到，给不出回滚命令；备份仍在 !UPBK!^)
+if not "!OLDVER!"=="" echo       要回滚: npm install -g @deepseek-ai/dsh@!OLDVER!
+if "!OLDVER!"=="" echo       ^(旧版本号读不到，给不出回滚命令；备份仍在 !UPBK!^)
 echo       备份位置: !UPBK!
 echo.
 echo       提醒:
@@ -1111,7 +1111,7 @@ rem  而不是留个空值让人以为「版本没变」。
 set "CURVER="
 set "VERPATH="
 set "VEROK=1"
-if "%DSH_MISSING%"=="1" goto :eof
+if "%DSH_MISSING%"=="1" exit /b
 set "PKGJSON="
 call :ver_probe "!DSH_DIR!node_modules"
 if not defined PKGJSON call :ver_probe_npm
@@ -1120,12 +1120,12 @@ if not defined PKGJSON call :ver_probe "!DSH_DIR!..\node_modules"
 if not defined PKGJSON call :ver_probe "!DSH_DIR!..\..\node_modules"
 if not defined PKGJSON (
     set "VEROK=0"
-    goto :eof
+    exit /b
 )
 set "VERPATH=%PKGJSON%"
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "(Get-Content -LiteralPath '%PKGJSON%' -Raw -EA SilentlyContinue | ConvertFrom-Json).version" 2^>nul`) do set "CURVER=%%v"
 if not defined CURVER set "VEROK=0"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -1134,9 +1134,9 @@ rem ===================================================================
 
 
 :ver_probe
-if not exist "%~1\@deepseek-ai\dsh\package.json" goto :eof
+if not exist "%~1\@deepseek-ai\dsh\package.json" exit /b
 set "PKGJSON=%~1\@deepseek-ai\dsh\package.json"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -1147,17 +1147,17 @@ rem ===================================================================
 :ver_probe_npm
 set "PROBE_DIR="
 for /f "delims=" %%d in ('npm root -g 2^>nul') do set "PROBE_DIR=%%d"
-if not defined PROBE_DIR goto :eof
+if not defined PROBE_DIR exit /b
 call :ver_probe "!PROBE_DIR!"
-goto :eof
+exit /b
 
 
 :ver_probe_pnpm
 set "PROBE_DIR="
 for /f "usebackq delims=" %%d in (`pnpm root -g 2^>nul`) do set "PROBE_DIR=%%d"
-if not defined PROBE_DIR goto :eof
+if not defined PROBE_DIR exit /b
 call :ver_probe "!PROBE_DIR!"
-goto :eof
+exit /b
 rem ===================================================================
 rem  子过程：备份 ~/.dsh
 rem    - 关键配置(小，必备份)
@@ -1175,17 +1175,17 @@ for /f "usebackq delims=" %%t in (`powershell -NoProfile -Command "Get-Date -For
 if not defined UPTS set "UPTS=manual"
 set "UPBK=%USERPROFILE%\.dsh-backup-!UPTS!"
 mkdir "!UPBK!" >nul 2>&1
-if not exist "!UPBK!" goto :eof
+if not exist "!UPBK!" exit /b
 for %%f in (settings.yaml .credentials.yaml .env) do (
     if exist "%DSH_HOME%\%%f" copy /y "%DSH_HOME%\%%f" "!UPBK!\" >nul 2>&1
 )
 rem robocopy: 退出码 0-7 都算成功，>=8 才是真失败
 rem 备份的是 %DSH_HOME% 本体 —— DSH_HOME 改了也能备对，不会备错目录
 robocopy "%DSH_HOME%" "!UPBK!\dsh" /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XD cache >nul 2>&1
-if errorlevel 8 goto :eof
+if errorlevel 8 exit /b
 set "UPBKOK=1"
 echo       备份完成: !UPBK!
-goto :eof
+exit /b
 rem ============================================================
 rem  安装插件
 rem  用法: dsh-panel.bat pluginadd <包名>
@@ -1381,13 +1381,13 @@ mkdir "!RMBK!" >nul 2>&1
 if not exist "!RMBK!" (
     echo [DSH] !! 备份目录建不出来，为安全起见中止。
     set "RC=1"
-    goto :eof
+    exit /b
 )
 for %%f in (package.json pnpm-lock.yaml pnpm-workspace.yaml cordis.patch.yml) do (
     if exist "%PROFDIR%\%%f" copy /y "%PROFDIR%\%%f" "!RMBK!\" >nul 2>&1
 )
 echo [DSH] profile 配置已备份: !RMBK!
-goto :eof
+exit /b
 rem ===================================================================
 rem  诊断模式：把命令回显打开，一步步看它停在哪条
 rem  用法: dsh-panel.bat debug
@@ -1552,7 +1552,7 @@ if !BKCNT! EQU 0 echo     没有找到历史备份。
 if !BKCNT! GTR 0 for /l %%i in (1,1,!BKCNT!) do call :u_bkmark %%i "!BKN%%i!" "!BKS%%i!" "!BKC%%i!"
 set "UIN="
 set /p "UIN=     请输入: "
-if "!UIN!"=="" goto :eof
+if "!UIN!"=="" exit /b
 if /i "!UIN!"=="a" call :u_bkall 1
 if /i "!UIN!"=="n" call :u_bkall 0
 if not "!UIN!"=="" call :u_bkhandle "!UIN!"
@@ -1656,17 +1656,17 @@ set "UST=保留"
 if "%~1"=="1" set "UST=备份后删"
 if "%~1"=="2" set "UST=直接删"
 echo    %~2[!UST!]  %~3
-goto :eof
+exit /b
 
 
 rem  三态循环；第二个参数 2 表示只两态（本体备份没意义）
 :u_toggle
 if "%~2"=="2" (
     if "%~1"=="0" (set "%~1=2") else (set "%~1=0")
-    goto :eof
+    exit /b
 )
 if "%~1"=="0" (set "%~1=1") else (if "%~1"=="1" (set "%~1=2") else (set "%~1=0"))
-goto :eof
+exit /b
 
 
 :u_all
@@ -1676,7 +1676,7 @@ if "%~1"=="1" (
 ) else (
     for %%v in (T1 T2 T3 T4 T5 T6 T7 T8 T9 T10) do set "%%v=0"
 )
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -1695,7 +1695,7 @@ if "!UNEW!"=="!UTMP!" (
 ) else (
     echo     [X] B%~1  !UNM!   %~3 MB   %~4 个文件
 )
-goto :eof
+exit /b
 
 
 :u_bktoggle
@@ -1705,7 +1705,7 @@ if defined BKON set "UTMP=!BKON!"
 set "UNEW=!UTMP:%UKEY%=!"
 if "!UNEW!"=="!UTMP!" set "UNEW=!UTMP!!UKEY!"
 set "BKON=!UNEW!"
-goto :eof
+exit /b
 
 
 :u_bkall
@@ -1716,28 +1716,28 @@ if "%~1"=="1" (
 ) else (
     set "BKON="
 )
-goto :eof
+exit /b
 
 
 :u_bkhandle
 for %%n in (1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20) do (
     if "%~1"=="%%n" (
         call :u_bktoggle "!BKN%%n!"
-        goto :eof
+        exit /b
     )
 )
-goto :eof
+exit /b
 
 
 :u_bksummary
 if not defined BKON (
     echo       无
-    goto :eof
+    exit /b
 )
 set /a UJ=0
 :u_bksummary_loop
 set /a UJ+=1
-if !UJ! GTR !BKCNT! goto :eof
+if !UJ! GTR !BKCNT! exit /b
 set "UTARGET=!BKN!!UJ!"
 set "UKEY=|!UTARGET!|"
 set "UTMP=!BKON!"
@@ -1762,13 +1762,13 @@ call :u_sline !T7! "状态与日志"
 call :u_sline !T8! "缓存"
 call :u_sline !T9! "登录自启"
 call :u_sline !T10! "脚本临时文件"
-goto :eof
+exit /b
 
 :u_sline
-if "%~1"=="0" goto :eof
+if "%~1"=="0" exit /b
 if "%~1"=="1" echo       - %~2 ^(先备份再删^)
 if "%~1"=="2" echo       - %~2
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -1781,47 +1781,47 @@ call :u_path "%DSH_HOME%\.env"
 call :u_path "%DSH_HOME%\cordis.patch.yml"
 call :u_path "%DSH_HOME%\AGENTS.md"
 call :u_path "%DSH_HOME%\skills"
-goto :eof
+exit /b
 
 :u_item3
 call :u_path "%DSH_HOME%\.credentials.yaml"
 call :u_path "%DSH_HOME%\settings.yaml"
-goto :eof
+exit /b
 
 :u_item4
 call :u_path "%DSH_HOME%\sessions"
-goto :eof
+exit /b
 
 :u_item5
 call :u_path "%DSH_HOME%\profiles"
-goto :eof
+exit /b
 
 :u_item6
 call :u_path "%DSH_HOME%\storages"
 call :u_path "%DSH_HOME%\attachments"
 call :u_path "%DSH_HOME%\dsh-runtimes"
 call :u_path "%DSH_HOME%\liveshare"
-goto :eof
+exit /b
 
 :u_item7
 call :u_path "%DSH_HOME%\logs"
 call :u_path "%DSH_HOME%\.anonymous-user-id"
 call :u_path "%DSH_HOME%\llm-deepseek"
 call :u_path "%DSH_HOME%\office-kit"
-goto :eof
+exit /b
 
 :u_item8
 call :u_path "%DSH_HOME%\cache"
 call :u_path "%DSH_HOME%\speech-to-text"
-goto :eof
+exit /b
 
 :u_item9
 call :u_path "%AUTOVBS%"
-goto :eof
+exit /b
 
 :u_item10
 call :u_path "%TEMP%\dsh-panel-hidden.vbs"
-goto :eof
+exit /b
 
 
 :u_path
@@ -1830,23 +1830,23 @@ if "!UOP!"=="del" (
 ) else (
     call :u_bkpath "%~1"
 )
-goto :eof
+exit /b
 
 
 :u_delpath
-if not exist "%~1" goto :eof
+if not exist "%~1" exit /b
 if exist "%~1\" (
     rmdir /s /q "%~1"
 ) else (
     del /f /q "%~1"
 )
-goto :eof
+exit /b
 
 
 :u_bkpath
-if not exist "%~1" goto :eof
+if not exist "%~1" exit /b
 for %%d in ("%~1") do set "UNM=%%~nxd"
-if not defined UNM goto :eof
+if not defined UNM exit /b
 if exist "%~1\" (
     robocopy "%~1" "!UPBK!\!UNM!" /E /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul 2>&1
 ) else (
@@ -1854,7 +1854,7 @@ if exist "%~1\" (
     copy /y "%~1" "!UPBK!\!UNM!\" >nul 2>&1
 )
 >> "!UPBK!\备份说明.txt" echo   %~1  ->  !UPBK!\!UNM!
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -1873,11 +1873,11 @@ if "!T7!"=="1" set "ANYBK=1"
 if "!T8!"=="1" set "ANYBK=1"
 if "!T9!"=="1" set "ANYBK=1"
 if "!T10!"=="1" set "ANYBK=1"
-if "!ANYBK!"=="1" goto :eof
+if "!ANYBK!"=="1" exit /b
 echo      没有需要单独备份的项。
-goto :eof
+exit /b
 call :bk_start
-if not defined UPBK goto :eof
+if not defined UPBK exit /b
 set "BKSCOPE=卸载前单独备份的项"
 set "UOP=bk"
 if "!T2!"=="1" call :u_item2
@@ -1891,7 +1891,7 @@ if "!T9!"=="1" call :u_item9
 if "!T10!"=="1" call :u_item10
 set "UOP=del"
 call :bk_end
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -1900,11 +1900,11 @@ rem ------------------------------------------------------------------
 
 
 :u_archive
-if not exist "%DSH_HOME%\backup" goto :eof
+if not exist "%DSH_HOME%\backup" exit /b
 if not exist "%USERPROFILE%\.dsh-archive" mkdir "%USERPROFILE%\.dsh-archive" >nul 2>&1
 robocopy "%DSH_HOME%\backup" "%USERPROFILE%\.dsh-archive" /E /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul 2>&1
 echo      备份已搬到 %USERPROFILE%\.dsh-archive
-goto :eof
+exit /b
 
 
 rem ------------------------------------------------------------------
@@ -1913,11 +1913,11 @@ rem ------------------------------------------------------------------
 
 
 :u_delete_backups
-if not defined BKON goto :eof
+if not defined BKON exit /b
 set /a UIDX=0
 :u_delete_backups_loop
 set /a UIDX+=1
-if !UIDX! GTR !BKCNT! goto :eof
+if !UIDX! GTR !BKCNT! exit /b
 set "UTARGET=!BKN!!UIDX!"
 set "UKEY=|!UTARGET!|"
 set "UTMP=!BKON!"
@@ -1946,14 +1946,14 @@ if errorlevel 1 (
 ) else (
     echo      已卸载。
 )
-goto :eof
+exit /b
 
 
 :u_clean_cache
 echo      清理 npm 缓存 ...
 call npm cache clean --force
 if "!PMGR!"=="pnpm" echo      pnpm store prune 会清掉整个 pnpm store ^(可能影响别的项目^)，脚本不自动跑。
-goto :eof
+exit /b
 :debug
 set "DBG=1"
 echo.
@@ -1976,7 +1976,7 @@ echo.
 echo  ---------------- 脚本自检 ----------------
 echo  [1] 自动探测 dsh 路径
 call :resolve_dsh
-if "'!DSH_MISSING!'"=="1" (
+if "!DSH_MISSING!"=="1" (
     echo      没找到 ^(PATH / npm 全局目录 / pnpm 全局目录都试过了^)
 ) else (
     echo      dsh   : !DSH_CMD!
@@ -2159,13 +2159,13 @@ rem ---------- 收尾 ----------
 if not defined DSH_CMD (
     set "DSH_MISSING=1"
     set "DSH_WHERE=没找到 ^(PATH / npm 全局目录 / pnpm 全局目录都试过了^)"
-    goto :eof
+    exit /b
 )
 for %%d in ("%DSH_CMD%") do set "DSH_DIR=%%~dpd"
 rem 路径里带 pnpm 就算 pnpm 装的
 set "TMPCHK=%DSH_CMD:pnpm=x%"
 if not "%TMPCHK%"=="%DSH_CMD%" set "PMGR=pnpm"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2176,12 +2176,12 @@ rem ===================================================================
 :probe_npm_bin
 set "PROBE_DIR="
 for /f "delims=" %%p in ('npm prefix -g 2^>nul') do set "PROBE_DIR=%%p"
-if not defined PROBE_DIR goto :eof
-if not exist "!PROBE_DIR!\dsh.cmd" goto :eof
+if not defined PROBE_DIR exit /b
+if not exist "!PROBE_DIR!\dsh.cmd" exit /b
 set "DSH_CMD=!PROBE_DIR!\dsh.cmd"
 set "DSH_WHERE=npm 全局目录"
 set "PMGR=npm"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2192,12 +2192,12 @@ rem ===================================================================
 :probe_npm_root
 set "PROBE_DIR="
 for /f "delims=" %%d in ('npm root -g 2^>nul') do set "PROBE_DIR=%%d"
-if not defined PROBE_DIR goto :eof
-if not exist "!PROBE_DIR!\..\dsh.cmd" goto :eof
+if not defined PROBE_DIR exit /b
+if not exist "!PROBE_DIR!\..\dsh.cmd" exit /b
 set "DSH_CMD=!PROBE_DIR!\..\dsh.cmd"
 set "DSH_WHERE=npm 全局目录"
 set "PMGR=npm"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2208,12 +2208,12 @@ rem ===================================================================
 :probe_pnpm_bin
 set "PROBE_DIR="
 for /f "usebackq delims=" %%p in (`pnpm bin -g 2^>nul`) do set "PROBE_DIR=%%p"
-if not defined PROBE_DIR goto :eof
-if not exist "!PROBE_DIR!\dsh.cmd" goto :eof
+if not defined PROBE_DIR exit /b
+if not exist "!PROBE_DIR!\dsh.cmd" exit /b
 set "DSH_CMD=!PROBE_DIR!\dsh.cmd"
 set "DSH_WHERE=pnpm 全局目录"
 set "PMGR=pnpm"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2226,12 +2226,12 @@ rem ===================================================================
 :probe_pnpm_root
 set "PROBE_DIR="
 for /f "usebackq delims=" %%d in (`pnpm root -g 2^>nul`) do set "PROBE_DIR=%%d"
-if not defined PROBE_DIR goto :eof
-if not exist "!PROBE_DIR!\..\..\..\dsh.cmd" goto :eof
+if not defined PROBE_DIR exit /b
+if not exist "!PROBE_DIR!\..\..\..\dsh.cmd" exit /b
 set "DSH_CMD=!PROBE_DIR!\..\..\..\dsh.cmd"
 set "DSH_WHERE=pnpm 全局目录"
 set "PMGR=pnpm"
-goto :eof
+exit /b
 rem ===================================================================
 rem  子过程：查 npm 上的 dist-tags
 rem    TAG_LATEST : latest 标签指向的版本（稳定线）
@@ -2246,16 +2246,22 @@ rem ===================================================================
 rem  一次性把 npm 上的全部 dist-tags 读出来。
 rem  注意：latest 和 next 不一定不同 —— 官方随时可能把两者指向同一个版本，
 rem  真正更新的预发布可能挂在 alpha 这类标签上，所以这里不写死任何标签。
+rem
+rem  用 npm dist-tag ls 而不是 npm view --json：
+rem    前者是纯文本，一行一个「标签: 版本号」，解析简单、且不会被 npm 的
+rem    任何额外输出（更新提示、警告）污染；后者是 JSON，输出里混进
+rem    一点非 JSON 内容就整体解析失败，结果是静默返回空。
 set "TAGS="
 set "TAG_LATEST="
 set "TAG_NEXT="
 set "TAG_ALPHA="
-for /f "usebackq tokens=1,2 delims==" %%a in (`powershell -NoProfile -Command "$j = ConvertFrom-Json (npm view @deepseek-ai/dsh dist-tags --json --fetch-timeout=20000 --fetch-retries=0 2>$null); if($j){ 'latest=' + $j.latest; 'next=' + $j.next; 'alpha=' + $j.alpha }" 2^>nul`) do (
+for /f "usebackq tokens=1,2 delims=: " %%a in (`npm dist-tag ls @deepseek-ai/dsh 2^>nul`) do (
     if /i "%%a"=="latest" set "TAG_LATEST=%%b"
     if /i "%%a"=="next" set "TAG_NEXT=%%b"
     if /i "%%a"=="alpha" set "TAG_ALPHA=%%b"
 )
-goto :eof
+if defined TAG_LATEST set "TAGS=1"
+exit /b
 rem ===================================================================
 rem  子过程：按端口精确结束 dsh 进程（/T 连子进程一起收）
 rem ===================================================================
@@ -2278,10 +2284,10 @@ rem ===================================================================
 
 :ver_cmp
 set "VERREL=unknown"
-if "%~1"=="" goto :eof
-if "%~2"=="" goto :eof
+if "%~1"=="" exit /b
+if "%~2"=="" exit /b
 for /f "usebackq delims=" %%r in (`node -e "var f=function(v){var m=String(v).replace(/^v/,'').split('-'),a=m[0].split('.');return{a:[+a[0]||0,+a[1]||0,+a[2]||0],p:m.slice(1).join('-')}},x=f(process.argv[1]),y=f(process.argv[2]),c=(x.a[0]-y.a[0])||(x.a[1]-y.a[1])||(x.a[2]-y.a[2]);console.log(c>0?'older':(c<0?'newer':(x.p===y.p?'same':(x.p===''?'older':(y.p===''?'newer':'diff')))))" -- "%~1" "%~2" 2^>nul`) do set "VERREL=%%r"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2293,8 +2299,8 @@ rem ===================================================================
 
 :show_tag
 if "%~3"=="" (
-    echo         [%~1] %~2  ---  npm 上没有这个标签
-    goto :eof
+    echo         [%~1] %~2  ---  查不到 ^(网络不通？^)
+    exit /b
 )
 set "VERREL="
 set "VREL="
@@ -2304,7 +2310,7 @@ if "!VERREL!"=="newer" set "VREL=   ^<-- 有新版本"
 if "!VERREL!"=="older" set "VREL=   ^<-- 比当前旧"
 if "!VERREL!"=="diff"  set "VREL=   ^<-- 同主版本，预发布不同"
 echo         [%~1] %~2  %~3   %~4!VREL!
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2327,15 +2333,26 @@ echo        [4] 手动输入具体版本号
 echo.
 if not defined TAGS (
     echo       !! 查不到 npm 上的版本信息，多半是网络不通。
-    echo          可以选 [4] 手写版本号，或者先退出去检查网络。
+    echo          不影响更新 —— 直接回车即可，npm 会自己去解析标签；
+    echo          也可以选 [4] 手写版本号。
+    echo          若 npm 需要代理才能访问 registry，记得设好 HTTP_PROXY /
+    echo          HTTPS_PROXY，否则装的时候同样会失败。
     echo.
 )
 if not "!UPCH!"=="" goto :pick_channel_check
 set /p "UPCH=     请输入序号（直接回车 = 1）: "
 if "!UPCH!"=="" set "UPCH=1"
-if "!UPCH!"=="1" set "UPCH=!TAG_LATEST!"
-if "!UPCH!"=="2" set "UPCH=!TAG_NEXT!"
-if "!UPCH!"=="3" set "UPCH=!TAG_ALPHA!"
+rem     查不到具体版本号时回退成「标签名」—— @latest / @next / @alpha 对 npm
+rem     都是合法的安装目标，npm 自己会解析。这样网络查不到版本号也照样能更新。
+if "!UPCH!"=="1" (
+    if defined TAG_LATEST (set "UPCH=!TAG_LATEST!") else (set "UPCH=latest")
+)
+if "!UPCH!"=="2" (
+    if defined TAG_NEXT (set "UPCH=!TAG_NEXT!") else (set "UPCH=next")
+)
+if "!UPCH!"=="3" (
+    if defined TAG_ALPHA (set "UPCH=!TAG_ALPHA!") else (set "UPCH=alpha")
+)
 if not "!UPCH!"=="4" goto :pick_channel_check
 set "UPCH="
 set /p "UPCH=     请输入具体版本号（如 0.2.2-rc.5）: "
@@ -2343,14 +2360,14 @@ set /p "UPCH=     请输入具体版本号（如 0.2.2-rc.5）: "
 :pick_channel_check
 if not "!UPCH!"=="" set "PICKOK=1"
 if "!PICKOK!"=="0" echo       !! 没有拿到可用的版本号，中止。
-goto :eof
+exit /b
 :do_stop
 set "KILLFAIL="
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":%PORT% " ^| findstr "LISTENING"') do (
     taskkill /PID %%p /T /F >nul 2>&1
     if errorlevel 1 set "KILLFAIL=%%p"
 )
-goto :eof
+exit /b
 rem ===================================================================
 rem  子过程：等待端口释放（最多 10 秒）
 rem ===================================================================
@@ -2361,10 +2378,10 @@ rem ===================================================================
 :wait_port_free
 for /l %%i in (1,1,10) do (
     call :port_pid
-    if "!PORT_PID!"=="" goto :eof
+    if "!PORT_PID!"=="" exit /b
     timeout /t 1 /nobreak >nul 2>&1 || ping -n 2 127.0.0.1 >nul 2>&1
 )
-goto :eof
+exit /b
 rem ===================================================================
 rem  子过程：取监听 %PORT% 的进程 PID
 rem ===================================================================
@@ -2375,7 +2392,7 @@ rem ===================================================================
 :port_pid
 set "PORT_PID="
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":%PORT% " ^| findstr "LISTENING"') do set "PORT_PID=%%p"
-goto :eof
+exit /b
 
 
 rem ===================================================================
@@ -2391,7 +2408,7 @@ rem  官方启动时打印的是 dsh web: 这一行，根 URL 带进程 token ——
 rem  优先精确匹配它，匹配不到再退回扫含 token= 的 URL。
 set "LASTURL="
 for /f "usebackq delims=" %%u in (`powershell -NoProfile -Command "$c=Get-Content '%LOG%' -Raw -Encoding UTF8 -EA SilentlyContinue; if($c){ $m=[regex]::Matches($c,'dsh web:\s*(http://\S+)'); if($m.Count -gt 0){ $m[$m.Count-1].Groups[1].Value } else { $n=[regex]::Matches($c,'http://\S*token=\S*'); if($n.Count -gt 0){ $n[$n.Count-1].Value } } }"`) do set "LASTURL=%%u"
-goto :eof
+exit /b
 rem ===================================================================
 rem  子过程：归一化菜单输入，去掉前导零
 rem    "01" / "001" 与 "1" 等价；"0" / "00" 保持 "0"
@@ -2405,9 +2422,9 @@ rem ===================================================================
 
 
 :norm_loop
-if "%PICK%"=="" goto :eof
-if "%PICK%"=="0" goto :eof
-if not "%PICK:~0,1%"=="0" goto :eof
+if "%PICK%"=="" exit /b
+if "%PICK%"=="0" exit /b
+if not "%PICK:~0,1%"=="0" exit /b
 set "PICK=%PICK:~1%"
 goto :norm_loop
 rem ===================================================================

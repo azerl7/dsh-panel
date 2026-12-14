@@ -135,7 +135,7 @@ dsh-panel.bat
 | `dsh-panel.bat usage` | 查看资源占用 |
 | `dsh-panel.bat autostart` | 开启登录自启 |
 | `dsh-panel.bat noautostart` | 取消登录自启 |
-| `dsh-panel.bat update [渠道]` | 更新 dsh（先备份；交互时列出 latest / next / alpha 的具体版本号，并标出与当前版本的关系） |
+| `dsh-panel.bat update [渠道]` | 更新 dsh（先备份；交互时列出 latest / next / alpha 的具体版本号，并标出与当前版本的关系；**查不到版本号时回退成标签名，仍可更新**） |
 | `dsh-panel.bat pluginadd <包名>` | 安装插件 |
 | `dsh-panel.bat remove <包名>` | 卸载插件 |
 | `dsh-panel.bat uninstall` | 卸载本体 / 清理数据 / 删备份（入口里可只选「管理备份」）|
