@@ -265,10 +265,10 @@ rem  安装运行环境 —— Node / pnpm / dsh 一键补齐
 rem  用法: dsh-panel.bat install [latest|next|<具体版本>]
 
 rem  几个设计点：
-rem    1. 先查 Node 版本 —— dsh 要求 22.19+ 或 24+，拆主次版本做纯批处理比较
+rem    1. 先查 Node 版本 —— 要求以 npm 上发布包的 engines 字段为准，现查现显示，不写死
 rem    2. 查 npm 全局目录，落在 Program Files 下的话写不进去，要提示改到用户目录
 rem    3. 装完要重新定位一次 dsh —— 本进程启动时它还没装
-rem    4. 首次安装默认走 latest（稳定线），要尝鲜就输 next
+rem    4. 首次安装默认走 latest（稳定线），想试更新的预发布就选 alpha
 rem ===================================================================
 
 
@@ -278,7 +278,7 @@ rem ===================================================================
 echo.
 echo  ==================== 安装运行环境 ====================
 echo.   dsh 要三样东西才跑得起来：
-echo.     Node.js  22.19+ 或 24+    跑 dsh 本体
+echo.     Node.js                   跑 dsh 本体，版本要求下面会显示
 echo.     pnpm                      插件通道完全靠它
 echo.     dsh                       agent 框架本体
 echo.   已经有的会跳过，缺什么补什么。
@@ -410,14 +410,11 @@ rem ===================================================================
 
 
 :do_install_dsh
-call :get_tags
-if defined TAG_LATEST echo       latest 标签 : !TAG_LATEST!  ^(稳定线，首次装推荐这个^)
-if defined TAG_NEXT echo       next   标签 : !TAG_NEXT!
-if defined TAG_ALPHA echo       alpha  标签 : !TAG_ALPHA!  ^(更新的预发布版本，尝鲜用^)
-if not defined TAGS echo       !! 没查到 dist-tags，可能网络不通，可直接手写版本号
-echo.
-if "!UPCH!"=="" set /p "UPCH=     渠道 [直接回车用 latest / 填 alpha 装更新的预发布 / 填具体版本号]: "
-if "!UPCH!"=="" set "UPCH=latest"
+call :pick_channel
+if "!PICKOK!"=="0" (
+    set "RC=1"
+    exit /b 1
+)
 echo       目标     : @deepseek-ai/dsh@!UPCH!
 echo.
 echo [DSH] 开始安装，网络慢的话耐心等 ...
@@ -976,30 +973,32 @@ echo.
 echo [1/6] 读取版本信息 ...
 call :up_version
 set "OLDVER="
-if not "'!CURVER!'"=="" set "OLDVER=!CURVER!"
-if "'!OLDVER!'"=="" (
+if not "!CURVER!"=="" set "OLDVER=!CURVER!"
+if "!OLDVER!"=="" (
     echo       当前版本 : 读不到 ^(dsh 装在非标准位置，或者还没装^)
 ) else (
     echo       当前版本 : !OLDVER!
 )
 set "NODEVER="
 for /f "delims=" %%v in ('node --version 2^>nul') do set "NODEVER=%%v"
-echo       Node 版本: !NODEVER!  ^(dsh 要求 22.19+ 或 24+^)
 if not defined NODEVER (
-    echo       !! 找不到 node，请先装 Node.js ^(22.19 或 24 以上^)
+    echo       !! 找不到 node，请先装 Node.js
     set "RC=1"
     goto :after
 )
+set "NODEREQ="
+for /f "delims=" %%e in ('npm view @deepseek-ai/dsh engines.node --fetch-timeout=15000 --fetch-retries=0 2^>nul') do set "NODEREQ=%%e"
+echo       Node 版本: !NODEVER!
+if defined NODEREQ echo       dsh 要求  : !NODEREQ!
 
 rem ---------- 2/6 选渠道 ----------
-call :get_tags
-if defined TAG_LATEST echo       latest 标签 : !TAG_LATEST!  ^(稳定线^)
-if defined TAG_NEXT echo       next   标签 : !TAG_NEXT!
-if defined TAG_ALPHA echo       alpha  标签 : !TAG_ALPHA!  ^(更新的预发布版本^)
-if not defined TAGS echo       !! 没查到 dist-tags，可能网络不通，可直接手写版本号
+echo [2/6] 查询可更新版本 ...
+call :pick_channel
+if "!PICKOK!"=="0" (
+    set "RC=1"
+    goto :after
+)
 echo.
-if "!UPCH!"=="" set /p "UPCH=     渠道 [直接回车用 latest / 填 alpha 装更新的预发布 / 填具体版本号]: "
-if "!UPCH!"=="" set "UPCH=next"
 echo       目标     : @deepseek-ai/dsh@!UPCH!
 echo.
 
@@ -2264,6 +2263,87 @@ rem ===================================================================
 
 
 
+
+
+rem ===================================================================
+rem  子过程：比较两个版本号
+rem    入参 : %1 = 基准版本（当前版本），%2 = 候选版本
+rem    出参 : VERREL = newer / older / same / diff
+rem      newer 候选比当前新，older 候选比当前旧，same 完全相同，
+rem      diff  主版本号相同但预发布标识不同 —— 这种不硬判大小，交给用户看
+rem    说明 : 交给 node 做，cmd 里没法可靠比较 semver，尤其是预发布标识符
+rem           JS 里刻意不用感叹号 —— 本脚本开了延迟展开，感叹号会被吃掉
+rem ===================================================================
+
+
+:ver_cmp
+set "VERREL=unknown"
+if "%~1"=="" goto :eof
+if "%~2"=="" goto :eof
+for /f "usebackq delims=" %%r in (`node -e "var f=function(v){var m=String(v).replace(/^v/,'').split('-'),a=m[0].split('.');return{a:[+a[0]||0,+a[1]||0,+a[2]||0],p:m.slice(1).join('-')}},x=f(process.argv[1]),y=f(process.argv[2]),c=(x.a[0]-y.a[0])||(x.a[1]-y.a[1])||(x.a[2]-y.a[2]);console.log(c>0?'older':(c<0?'newer':(x.p===y.p?'same':(x.p===''?'older':(y.p===''?'newer':'diff')))))" -- "%~1" "%~2" 2^>nul`) do set "VERREL=%%r"
+goto :eof
+
+
+rem ===================================================================
+rem  子过程：显示一个渠道、它的版本号，以及和当前版本的关系
+rem    入参 : %1 = 序号，%2 = 标签名，%3 = 版本号（可为空），%4 = 渠道说明
+rem    依赖 : OLDVER（当前版本，可为空 —— 空的时候不显示关系）
+rem ===================================================================
+
+
+:show_tag
+if "%~3"=="" (
+    echo         [%~1] %~2  ---  npm 上没有这个标签
+    goto :eof
+)
+set "VERREL="
+set "VREL="
+if defined OLDVER call :ver_cmp "%OLDVER%" "%~3"
+if "!VERREL!"=="same"  set "VREL=   ^<-- 与当前相同"
+if "!VERREL!"=="newer" set "VREL=   ^<-- 有新版本"
+if "!VERREL!"=="older" set "VREL=   ^<-- 比当前旧"
+if "!VERREL!"=="diff"  set "VREL=   ^<-- 同主版本，预发布不同"
+echo         [%~1] %~2  %~3   %~4!VREL!
+goto :eof
+
+
+rem ===================================================================
+rem  子过程：统一的渠道选择界面（安装和更新共用）
+rem    入参 : 无（读全局 TAG_LATEST / TAG_NEXT / TAG_ALPHA / OLDVER / UPCH）
+rem    出参 : UPCH = 确定的渠道名或版本号，PICKOK = 1 表示拿到可用版本
+rem    说明 : UPCH 已经有值（命令行传进来的）就直接用，但仍然把版本列出来
+rem ===================================================================
+
+
+:pick_channel
+set "PICKOK=0"
+call :get_tags
+echo.
+echo       可选渠道:
+call :show_tag 1 "latest" "!TAG_LATEST!" "稳定线"
+call :show_tag 2 "next"   "!TAG_NEXT!"   "预发布通道"
+call :show_tag 3 "alpha"  "!TAG_ALPHA!"  "更新的预发布"
+echo        [4] 手动输入具体版本号
+echo.
+if not defined TAGS (
+    echo       !! 查不到 npm 上的版本信息，多半是网络不通。
+    echo          可以选 [4] 手写版本号，或者先退出去检查网络。
+    echo.
+)
+if not "!UPCH!"=="" goto :pick_channel_check
+set /p "UPCH=     请输入序号（直接回车 = 1）: "
+if "!UPCH!"=="" set "UPCH=1"
+if "!UPCH!"=="1" set "UPCH=!TAG_LATEST!"
+if "!UPCH!"=="2" set "UPCH=!TAG_NEXT!"
+if "!UPCH!"=="3" set "UPCH=!TAG_ALPHA!"
+if not "!UPCH!"=="4" goto :pick_channel_check
+set "UPCH="
+set /p "UPCH=     请输入具体版本号（如 0.2.2-rc.5）: "
+
+:pick_channel_check
+if not "!UPCH!"=="" set "PICKOK=1"
+if "!PICKOK!"=="0" echo       !! 没有拿到可用的版本号，中止。
+goto :eof
 :do_stop
 set "KILLFAIL="
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":%PORT% " ^| findstr "LISTENING"') do (

@@ -104,7 +104,7 @@ dsh-panel.bat
 
 改  [11] 登录自启      开启（用户级，不需要管理员）
     [12] 取消自启
-    [13] 更新 dsh      升级前自动备份，可回滚
+    [13] 更新 dsh      先备份再升；选渠道时显示各版本号
     [14] 安装插件      按包名装（依赖 pnpm）
     [15] 删除插件      按包名卸载（先备份 profile 配置）
 
@@ -135,7 +135,7 @@ dsh-panel.bat
 | `dsh-panel.bat usage` | 查看资源占用 |
 | `dsh-panel.bat autostart` | 开启登录自启 |
 | `dsh-panel.bat noautostart` | 取消登录自启 |
-| `dsh-panel.bat update [渠道]` | 更新 dsh（更新前自动备份，可回滚） |
+| `dsh-panel.bat update [渠道]` | 更新 dsh（先备份；交互时列出 latest / next / alpha 的具体版本号，并标出与当前版本的关系） |
 | `dsh-panel.bat pluginadd <包名>` | 安装插件 |
 | `dsh-panel.bat remove <包名>` | 卸载插件 |
 | `dsh-panel.bat uninstall` | 卸载本体 / 清理数据 / 删备份（入口里可只选「管理备份」）|
