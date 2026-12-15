@@ -1,6 +1,12 @@
 # 本地操作手册与打包件，不该进仓库
+commitmsg.txt
+commit-msg-guide.md
 发布命令.md
+从这里开始.md
 *.zip
+
+# 自检器目录（本地用，不进仓库）
+tools/
 
 # 本脚本的备份与临时产物
 *.bak
