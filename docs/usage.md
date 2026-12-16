@@ -126,8 +126,15 @@ dsh-panel.bat debug        :: 诊断模式，逐条回显（不进菜单，配�
 **现在不用 schtasks 了**，改成往**启动文件夹**丢一个 VBS：
 
 ```
-%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\DSH-Panel.vbs
+<启动文件夹>\DSH-Panel.vbs
 ```
+
+「启动文件夹」的准确位置用 `Win+R` 输入 `shell:startup` 就能打开。
+
+> 脚本用系统 API（`[Environment]::GetFolderPath('Startup')`）取这个目录，
+> **不再硬编码路径** —— 硬编码的 `%APPDATA%\Microsoft\Windows\Start Menu\...`
+> 未必等于「启动文件夹」的真实位置（用户可以在任务管理器里改这个文件夹，
+> 而各语言版本的显示名也不同），写错了 Windows 根本不会执行那个 VBS。
 
 这是纯用户级目录，写它不需要任何特权。登录时 Explorer 用 wscript 跑这个
 VBS（.vbs 默认就是 wscript 打开，无控制台），VBS 再以 SW_HIDE 拉起 dsh。
@@ -910,6 +917,8 @@ dsh-panel.bat remove @jeremy9682/dsh-skill-pack
 - **别手删 node_modules 里的插件目录**：文件没了但 manifest 还在，profile 仍会解析到一个不存在的包
 - **查依赖关系**：`dsh plugin --profile web why <包名>`
 - **看组合后的配置树**：`dsh --profile web --dump-config`，确认那个插件的层还在不在
+  （脚本用「子进程 + 15 秒硬超时」跑它 —— dsh 是长驻进程，参数不被支持时
+  它会退化成「启动完整 harness 然后一直挂着」，直接把面板卡死）
 - **装 Git 源插件会被 pnpm 拦**（构建脚本）：报 `ERR_PNPM_GIT_DEPEND_PREPARE_NOT_ALLOWED` 时，
   dsh 会打印出要把哪个键加进 `pnpm-workspace.yaml` 的 `allowBuilds`，加完重跑一次
 ---

@@ -131,14 +131,23 @@ rem     写不到就退回脚本所在目录；再不行就不写（:dlog 会自动跳过）。
 if not exist "%LOG_DIR%\" mkdir "%LOG_DIR%" >nul 2>&1
 if exist "%LOG_DIR%\" set "LOGFILE=%LOG_DIR%\%LOGNAME%"
 if not defined LOGFILE set "LOGFILE=%~dp0%LOGNAME%"
-> "%LOGFILE%" echo. 2>nul
+2>nul >"%LOGFILE%" echo.
 if not exist "%LOGFILE%" set "LOGFILE="
 set "VBS=%TMPD%\hidden.vbs"
 rem     我们自己启动 dsh 时把它的 PID 记在这儿 ——
 rem     下次认端口上的进程就不用每次起 PowerShell 查命令行了
 set "DSHPIDFILE=%TMPD%\dshpid.txt"
 set "PORT=3080"
-set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+rem     ★ 「开始菜单」是本地化目录 —— 中文 Windows 的真实路径是
+rem       %APPDATA%\Microsoft\Windows\「开始菜单」\Programs\Startup。
+rem       硬编码英文路径在中文系统上**根本不存在**：脚本会「成功」地把 VBS
+rem       写进一个 Windows 永远不会执行的目录 —— 自启形同虚设，用户却以为
+rem       已经开好了（而且取消自启时去真目录里删，当然找不到）。
+rem       取真实路径要用系统 API，与系统语言无关。
+set "STARTUP="
+for /f "usebackq delims=" %%d in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Startup')" 2^>nul`) do set "STARTUP=%%d"
+if not defined STARTUP set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+rem     ★ AUTOVBS 必须在 STARTUP 解析之后，否则拿到的还是旧的 STARTUP
 set "AUTOVBS=%STARTUP%\DSH-Panel.vbs"
 rem ---------- dsh 的 profile（插件都装在 profile 目录下）----------
 set "PROFILE=web"
@@ -179,7 +188,7 @@ call :resolve_dsh
 rem ---------- 调试日志 ----------
 rem     日志写到脚本所在目录，每次运行覆盖一份。
 rem     排查时用 dsh-panel.bat trace update 能拿到完整过程。
-call :dlog "构建: fix13-20261216 | 备份目录=%USERPROFILE%\.dsh-backup | 备份判据=文件在不在 | 目录判断=结尾反斜杠 | 进度=逐项自打 | 退出码=延迟展开取运行期值 | 安全=registry强制https/下载先验签/robocopy加XJ/备份收紧ACL/日志改私有目录/备份前校验源目录"
+call :dlog "构建: fix15-20261216 | 自启路径=系统API(修中文系统失效) | 重定向=2-nul在前 | dsh调用=子进程+硬超时 | 备份/删除=有进度反馈 | 插件取数=有降级提示 | 盘符守卫=按剩余串判断 | 备份目录=%USERPROFILE%\.dsh-backup | 安全=registry强制https/下载先验签/robocopy加XJ/备份收紧ACL/日志改私有目录/备份前校验源目录"
 call :dlog "==== dsh-panel 调试日志 ===="
 call :dlog "时间: %DATE% %TIME%"
 call :dlog "脚本: %~f0"
@@ -288,7 +297,7 @@ rem     用同一个名字，否则三方互相截断，追踪日志就废了。
 set "TRACEOUT=%LOG_DIR%\dsh-panel-trace.log"
 if not exist "%LOG_DIR%\" mkdir "%LOG_DIR%" >nul 2>&1
 if not exist "%LOG_DIR%\" set "TRACEOUT=%~dp0dsh-panel-trace.log"
-> "%TRACEOUT%" echo. 2>nul
+2>nul >"%TRACEOUT%" echo.
 if not exist "%TRACEOUT%" set "TRACEOUT="
 if not "%~2"=="" goto :trace_go
 echo 用法: dsh-panel.bat trace ^<子命令^>
@@ -297,11 +306,11 @@ exit /b 1
 
 :trace_go
 call :dlog "追踪子命令: %~2"
->> "%TRACEOUT%" echo ==== dsh-panel 追踪 %DATE% %TIME% ====
->> "%TRACEOUT%" echo 子命令 : %~2 %~3 %~4 %~5
->> "%TRACEOUT%" echo 脚本   : %~f0
->> "%TRACEOUT%" echo 当前目录: %CD%
->> "%TRACEOUT%" echo.
+2>nul >>"%TRACEOUT%" echo ==== dsh-panel 追踪 %DATE% %TIME% ====
+2>nul >>"%TRACEOUT%" echo 子命令 : %~2 %~3 %~4 %~5
+2>nul >>"%TRACEOUT%" echo 脚本   : %~f0
+2>nul >>"%TRACEOUT%" echo 当前目录: %CD%
+2>nul >>"%TRACEOUT%" echo.
 cmd /c "%~f0" __trace_%~2 %~3 %~4 %~5 %~6 %~7 %~8 %~9 >> "%TRACEOUT%" 2>&1
 echo.
 echo   追踪完成，日志在: "%TRACEOUT%"
@@ -344,8 +353,8 @@ setlocal EnableDelayedExpansion
 set "DLG2=!DLG1!"
 if not defined LOGFILE (endlocal & endlocal & exit /b %DLGEC%)
 if not defined TRACELOG (endlocal & endlocal & exit /b %DLGEC%)
->>"%LOGFILE%" <nul set /p "=[%DATE% %TIME%] !DLG2!"
->>"%LOGFILE%" echo.
+2>nul >>"%LOGFILE%" <nul set /p "=[%DATE% %TIME%] !DLG2!"
+2>nul >>"%LOGFILE%" echo.
 endlocal & endlocal & exit /b %DLGEC%
 
 
@@ -980,13 +989,19 @@ if exist "%DSH_HOME%\%~1\" (
     rem       子过程里那句 set 会把 BKRC 清空，屏幕上就成了
     rem       「robocopy 退出码 」括号里空着的。
     rem       !errorlevel! 取运行期当前值，!BKRC! 同理。
-    echo        正在备份目录 %~1 ...
+    rem     ★ 长耗时操作必须持续有反馈（文档 D-38）：整段 >nul 2>&1 的话，
+    rem       一个大目录能静默好几分钟，用户只会判定成「卡死」而不是「慢」。
+    rem       现在保留 robocopy 的汇总行（去掉 /NJS），并打印起止时间。
+    if /i "%~1"=="sessions" echo        （sessions 通常很大，可能要几分钟）
+    if /i "%~1"=="profiles" echo        （profiles 里装着插件，可能要几分钟）
+    echo        正在备份目录 %~1 ^(开始 !TIME!^) ...
     rem     /XJ = 不跟随 junction 指向的目录 —— 免得把一整棵无关的树拷进来
-    robocopy "%DSH_HOME%\%~1" "!UPBK!\dsh-home\%~1" /E /XJ /R:1 /W:1 /MT:8 /NFL /NDL /NJH /NJS /NP /LOG+:"!UPBK!\robocopy.log" >nul 2>&1
+    rem     /TEE = 汇总行同时给屏幕和日志 —— 只写 /LOG+ 的话屏幕一条都没有。
+    robocopy "%DSH_HOME%\%~1" "!UPBK!\dsh-home\%~1" /E /XJ /R:1 /W:1 /MT:8 /NFL /NDL /NJH /NP /TEE /LOG+:"!UPBK!\robocopy.log"
     set "BKRC=!errorlevel!"
     call :bk_robocopy_rc !BKRC!
     call :dlog "  目录 %~1 -> robocopy 退出码 !BKRC!"
-    echo        完成 %~1 ^(robocopy 退出码 !BKRC!^)
+    echo        完成 %~1 ^(robocopy 退出码 !BKRC!，结束 !TIME!^)
 ) else (
     rem     根下的单个文件：用 copy，不用 robocopy ——
     rem     robocopy 拿 DSH_HOME 当源、备份目录当目标的话，
@@ -1074,10 +1089,10 @@ rem     .credentials.yaml / .env）也在内，之前只数 dsh-home\ 会少算。
 rem     说明文件写在统计之后，免得把说明文件自己算进去。
 set "BKFILES=0"
 for /f %%n in ('dir /s /b "%UPBK%" 2^>nul ^| find /c /v ""') do set "BKFILES=%%n"
-> "!UPBK!\备份说明.txt" echo dsh-panel.bat 备份
->> "!UPBK!\备份说明.txt" echo 时间: !UPTS!
->> "!UPBK!\备份说明.txt" echo DSH_HOME: %DSH_HOME%
->> "!UPBK!\备份说明.txt" echo 范围: !BKSCOPE!
+2>nul >"!UPBK!\备份说明.txt" echo dsh-panel.bat 备份
+2>nul >>"!UPBK!\备份说明.txt" echo 时间: !UPTS!
+2>nul >>"!UPBK!\备份说明.txt" echo DSH_HOME: %DSH_HOME%
+2>nul >>"!UPBK!\备份说明.txt" echo 范围: !BKSCOPE!
 if not exist "!UPBK!\备份说明.txt" set "BKFAIL=1"
 call :dlog "备份文件数: !BKFILES!"
 call :dlog "备份收尾: BKFAIL=!BKFAIL! BKPART=!BKPART! 验货成功=!BKVOK! 验货失败=!BKBADN! 目录=!UPBK!"
@@ -1191,7 +1206,7 @@ if exist "%LOG%" del /f /q "%LOG%" >nul 2>&1
 
 rem --- 生成 VBS，用 wscript 以 SW_HIDE 方式拉起 ---
 rem     窗口样式 0 = 完全隐藏，不会在任务栏/桌面上出现任何 cmd 窗口
-> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c call " ^& Chr(34) ^& "%~f0" ^& Chr(34) ^& " __run__", 0, False
+2>nul >"%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c call " ^& Chr(34) ^& "%~f0" ^& Chr(34) ^& " __run__", 0, False
 
 where wscript.exe >nul 2>&1
 if errorlevel 1 (
@@ -1218,7 +1233,7 @@ for /l %%i in (1,1,60) do (
 echo.
 if defined LASTURL (
     call :port_pid
-    if defined PORT_PID > "%DSHPIDFILE%" echo !PORT_PID!
+    if defined PORT_PID 2>nul > "%DSHPIDFILE%" echo !PORT_PID!
     echo [DSH] 启动地址（带一次性 token，本次启动后用它打开一次）：
     echo     !LASTURL!
     echo.
@@ -1411,10 +1426,28 @@ if not exist "%PROFDIR%\package.json" (
     goto :after
 )
 echo  [组合层 bundles]
-for /f "usebackq delims=" %%b in (`powershell -NoProfile -Command "(Get-Content -LiteralPath (Join-Path $env:PROFDIR 'package.json') -Raw -EA SilentlyContinue|ConvertFrom-Json).dsh.profile.bundles" 2^>nul`) do echo      %%b
+rem     ★ 取数要走「不抛异常 + 有兜底文案」的路 —— 原来那两句直接取属性，
+rem       属性不存在时 PowerShell 抛 PropertyNotFound，stderr 被吞掉，
+rem       屏幕上只剩一片空白，用户分不清是「没插件」还是「取数失败」。
+rem     输出先落临时文件再读，别让内容直接进 for /f 的命令行（会被二次解析）。
+set "PLB=%TMPD%\plugins-bundles.txt"
+2>nul >"%PLB%" powershell -NoProfile -Command "$p=Join-Path $env:PROFDIR 'package.json'; $j=$null; if(Test-Path -LiteralPath $p){ $j=Get-Content -LiteralPath $p -Raw -EA SilentlyContinue | ConvertFrom-Json -EA SilentlyContinue }; if($j -and $j.PSObject.Properties['dsh'] -and $j.dsh.PSObject.Properties['profile'] -and $j.dsh.profile.PSObject.Properties['bundles'] -and $j.dsh.profile.bundles){ $j.dsh.profile.bundles | ForEach-Object { [string]$_ } } else { '（没有）' }"
+set "PLBN=0"
+for /f "usebackq delims=" %%b in (`type "%PLB%"`) do (
+    set /a PLBN+=1
+    echo      %%b
+)
+if "!PLBN!"=="0" echo      （读取失败 —— profile 可能还没建好，或 dsh 还没跑过）
 echo.
 echo  [额外插件 dependencies · 可用 remove 卸载]
-for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "$d=$env:PROFDIR; $j=Get-Content (Join-Path $d 'package.json') -Raw -EA SilentlyContinue|ConvertFrom-Json; $j.dependencies.PSObject.Properties|ForEach-Object{ $p=[IO.Path]::Combine($d,'node_modules',$_.Name,'package.json'); $v='(未安装)'; if(Test-Path -LiteralPath $p){$v=(Get-Content -LiteralPath $p -Raw|ConvertFrom-Json).version}; '      '+$_.Name+'   '+[string]$v }" 2^>nul`) do echo %%p
+set "PLD=%TMPD%\plugins-deps.txt"
+2>nul >"%PLD%" powershell -NoProfile -Command "$d=$env:PROFDIR; $j=$null; $pj=Join-Path $d 'package.json'; if(Test-Path -LiteralPath $pj){ $j=Get-Content -LiteralPath $pj -Raw -EA SilentlyContinue | ConvertFrom-Json -EA SilentlyContinue }; $o=@(); if($j -and $j.PSObject.Properties['dependencies'] -and $j.dependencies){ foreach($pr in $j.dependencies.PSObject.Properties){ $p=Join-Path (Join-Path (Join-Path $d 'node_modules') $pr.Name) 'package.json'; $v='(未安装)'; if(Test-Path -LiteralPath $p){ $v=(Get-Content -LiteralPath $p -Raw -EA SilentlyContinue | ConvertFrom-Json -EA SilentlyContinue).version }; $o+=('      '+$pr.Name+'   '+[string]$v) } }; if($o.Count -eq 0){ '（没有）' } else { $o }"
+set "PLDN=0"
+for /f "usebackq delims=" %%p in (`type "%PLD%"`) do (
+    set /a PLDN+=1
+    echo %%p
+)
+if "!PLDN!"=="0" echo      （读取失败 —— profile 可能还没建好，或 dsh 还没跑过）
 echo.
 echo  提示:
 echo    - 想卸载:  "%SCRIPT%" remove ^<包名^>   （或选菜单 [15]）
@@ -1424,10 +1457,60 @@ echo      这两层里的插件不在上面列出，要删得手工改这两个文件。
 echo    - 内置的 @deepseek-ai/dsh-base / dsh-panel-app 属于框架本体，别删
 echo.
 echo  官方配置树 ^(dsh --profile %PROFILE% --dump-config^):
-if not "!DSH_MISSING!"=="1" call "%DSH_CMD%" --profile %PROFILE% --dump-config
+rem     ★ 绝不能同步 call "%DSH_CMD%" —— dsh 是长驻进程，
+rem       这个参数不被它支持时，它会退化成「启动完整 harness 然后一直挂着」，
+rem       面板就永久阻塞（用户报障：菜单 [09] 看完插件后再也不返回）。
+rem       改成子进程 + 硬超时；参数不支持也只是超时退出，不会挂住面板。
+if not "!DSH_MISSING!"=="1" (
+    set "DSHCMD=--profile %PROFILE% --dump-config"
+    call :run_dsh 15000
+)
 goto :after
 
 
+rem ===================================================================
+rem  子过程：跑一条 dsh 命令（带硬超时 + 强杀整棵进程树）
+rem    入参 : %1 = 超时毫秒；命令本体写在 DSHCMD 里
+rem    出参 : RDHRC = 退出码（124 = 超时被强杀）；输出打在屏幕上
+rem  ★ 为什么不能直接 call "%DSH_CMD%"：
+rem    dsh 是**长驻进程**（:run 就靠它当服务宿主）。参数不被它支持时，
+rem    它会退化成「启动完整 harness 然后一直挂着」—— 面板永久阻塞。
+rem    这个模式脚本里已经有了（:tg_npm），这里抽出来复用。
+rem ===================================================================
+
+
+:run_dsh
+set "RDHRC=0"
+if "!DSH_MISSING!"=="1" exit /b 1
+rem     ★ 命令为空绝不能跑 —— dsh 收到空参数会当成「启动服务」，
+rem       那就是一个长驻进程，必须挡住。
+if not defined DSHCMD exit /b 1
+set "RDHMS=%~1"
+set "RDHOUT=%TMPD%\dsh-out.txt"
+set "RDHERR=%TMPD%\dsh-err.txt"
+set "RDHSCRIPT=%TMPD%\dsh-run.bat"
+2>nul >"%RDHOUT%" type nul
+2>nul >"%RDHERR%" type nul
+rem     把命令写进临时 bat，再让子 cmd 跑 —— 直接拼命令行要跟三层引号打架。
+rem     ★ 重定向也写在 bat 里（**不用** Start-Process 的 -RedirectStandardOutput）：
+rem       那样是 PowerShell 自己一边读一边转存，WaitForExit 返回时文件可能还没写完，
+rem       会出现「退出码 0、输出却是空的」；而且管道一旦被后台进程攥住不放开，
+rem       Start-Process 根本不返回，WaitForExit 的硬超时也就形同虚设。
+rem       让子进程自己写文件，这两个坑一起消失。
+2>nul >"%RDHSCRIPT%" echo @echo off
+2>nul >>"%RDHSCRIPT%" echo call "%DSH_CMD%" !DSHCMD! ^> "%RDHOUT%" 2^> "%RDHERR%"
+rem     起子进程，等它自己结束；超时就 taskkill 强杀整棵进程树。
+rem     ★ /c 后面那个路径要套**两对**引号（cmd 的老规矩）：
+rem       路径里带空格时只套一对，cmd 会先剥引号再按空格切开，命令根本起不来。
+powershell -NoProfile -Command "$q=[string][char]34; $p=Start-Process -FilePath $env:ComSpec -ArgumentList '/c',($q+$env:RDHSCRIPT+$q+$q) -NoNewWindow -PassThru; if(-not $p.WaitForExit([int]$env:RDHMS)){ taskkill /PID $p.Id /T /F | Out-Null; exit 124 }; exit $p.ExitCode" >nul 2>&1 < nul
+set "RDHRC=%errorlevel%"
+if exist "%RDHOUT%" type "%RDHOUT%"
+if not "%RDHRC%"=="0" if exist "%RDHERR%" type "%RDHERR%"
+if "%RDHRC%"=="124" (
+    echo [DSH] !! dsh 命令超过 !RDHMS! 毫秒还没结束，已强制结束。
+    echo     （多半是这个 dsh 版本不支持该参数 —— 不影响其它功能）
+)
+exit /b %RDHRC%
 rem ===================================================================
 rem  资源占用 —— 看 dsh 进程本身吃多少
 rem ===================================================================
@@ -1470,7 +1553,7 @@ if not exist "%STARTUP%\" mkdir "%STARTUP%" >nul 2>&1
 rem     写之前先删掉旧的 —— 光看 exist 不算数，
 rem     旧文件还在的话，这次写失败也会显示「已开启」。
 del /f /q "%AUTOVBS%" >nul 2>&1
-> "%AUTOVBS%" echo CreateObject("WScript.Shell").Run "cmd /c call " ^& Chr(34) ^& "%~f0" ^& Chr(34) ^& " start", 0, False
+2>nul >"%AUTOVBS%" echo CreateObject("WScript.Shell").Run "cmd /c call " ^& Chr(34) ^& "%~f0" ^& Chr(34) ^& " start", 0, False
 rem     再校验内容里确实有启动片段，才算写成功。
 findstr /i /c:"WScript.Shell" "%AUTOVBS%" >nul 2>&1
 if not errorlevel 1 (
@@ -2502,7 +2585,8 @@ rem     logs 不备份 —— 里面是正在被 dsh 写的活文件，robocopy 拷不动。
 rem     robocopy 的退出码是位标志：0-7 正常，8 = 有文件被占用跳过，
 rem     16 以上才是致命错误。dsh 正在跑的时候被占用是常态，
 rem     不能因为这个就把整个更新判成失败。
-robocopy "%DSH_HOME%" "!UPBK!\dsh" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP /XD cache logs /LOG+:"!UPBK!\robocopy.log" >nul 2>&1
+echo       正在备份整个 DSH_HOME ^(开始 !TIME!^) ...
+robocopy "%DSH_HOME%" "!UPBK!\dsh" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NP /TEE /XD cache logs /LOG+:"!UPBK!\robocopy.log"
 call :bk_robocopy_rc %errorlevel%
 rem  ★ 致命错误（16+）必须让更新中止 —— 带着空备份升级不是「有备份的升级」。
 rem    8（文件被占用）不算失败，dsh 跑着的时候那是常态。
@@ -2542,7 +2626,7 @@ rem     先按 npm 命名规则卡一道，挡掉引号和 & 之类。
 rem     写到临时文件里再校验（前面加个 x 前缀）：
 rem     直接 echo 的坑 —— 包名正好叫 "off" 时会把命令回显整个关掉；
 rem     直接 echo( 的坑 —— 括号会被 cmd 当成块的开头。
->"%TMPD%\pkgname.txt" echo x!ADDPKG!
+2>nul >"%TMPD%\pkgname.txt" echo x!ADDPKG!
 findstr /r /c:"^x[a-zA-Z0-9@][a-zA-Z0-9@:._/-]*$" "%TMPD%\pkgname.txt" >nul 2>&1
 if errorlevel 1 (
     echo [DSH] 包名格式不合法，已拒绝。
@@ -2577,8 +2661,12 @@ if not "!RMBKOK!"=="1" if not "!RMEMPTY!"=="1" (
     set "RC=1"
     goto :after
 )
-echo [DSH] 安装中 ...
-call "%DSH_CMD%" plugin --profile %PROFILE% add "!ADDPKG!"
+echo [DSH] 安装中 ^(可能要几分钟，请耐心等待^) ...
+rem     同样走子进程 + 硬超时 —— dsh 是长驻进程，参数不被支持时会一直挂着。
+    rem     包名已过白名单（不含空格与引号），所以这里不需要再套引号 ——
+    rem     少一层引号就少一处配对风险。
+set "DSHCMD=plugin --profile %PROFILE% add !ADDPKG!"
+call :run_dsh 300000
 if errorlevel 1 (
     echo.
     echo [DSH] !! 安装失败。常见原因：
@@ -2642,7 +2730,7 @@ if not defined RMPKG (
     goto :after
 )
 rem     同上：包名会进命令行，call 二次解析之前先卡一道格式。
->"%TMPD%\pkgname.txt" echo x!RMPKG!
+2>nul >"%TMPD%\pkgname.txt" echo x!RMPKG!
 findstr /r /c:"^x[a-zA-Z0-9@][a-zA-Z0-9@:._/-]*$" "%TMPD%\pkgname.txt" >nul 2>&1
 if errorlevel 1 (
     echo [DSH] 包名格式不合法，已拒绝。
@@ -2703,8 +2791,11 @@ if defined PORT_PID (
 )
 
 rem --- 3. 卸载（转发给 profile 目录里的 pnpm remove）---
-echo [DSH] 卸载中 ...
-call "%DSH_CMD%" plugin --profile %PROFILE% remove "!RMPKG!"
+echo [DSH] 卸载中 ^(可能要几分钟，请耐心等待^) ...
+rem     同样走子进程 + 硬超时 —— dsh 是长驻进程，参数不被支持时会一直挂着。
+    rem     同上：包名无空格，不套引号。
+set "DSHCMD=plugin --profile %PROFILE% remove !RMPKG!"
+call :run_dsh 300000
 if errorlevel 1 (
     echo.
     echo [DSH] !! 卸载失败。常见原因：
@@ -3309,14 +3400,20 @@ if errorlevel 1 (
 set "UDP=%~1"
 for %%b in (\) do set "UBK=%%b"
 :udp_trim
-rem     别把盘符根裁没了：C:\ 裁成 C: 之后 rd "\?\C:" 指的是整块盘。
-rem     用字符串长度兜底 —— 长度到 3 就不裁了。
-set "UDLEN=0"
-for %%# in ("!UDP!") do set "UDLEN=%%~z#"
-if !UDLEN! GTR 3 if "!UDP:~-1!"=="!UBK!" (
-    set "UDP=!UDP:~0,-1!"
-    goto :udp_trim
+rem     ★ 盘符根（C: 或 C:\）**直接拒绝** —— 裁成 C: 之后 rd "\?\C:"
+rem       指的是整块盘。判断必须放在裁剪**之前**：先裁再判就晚了，
+rem       C:\ 已经被裁成 C: 了。
+if "!UDP:~2!"=="" (
+    echo      !! 拒绝删除盘根: !UDP!
+    call :dlog "拒绝删除盘根: !UDP!"
+    exit /b 1
 )
+rem     去掉结尾那个反斜杠（目录形式 "%UDP%\" 在 robocopy / rd 里不合法）。
+rem     ★ 不再用 %%~z 当长度 —— 它取的是**文件大小**（对目录返回 0）。
+if not "!UDP:~-1!"=="!UBK!" goto :udp_trim_done
+set "UDP=!UDP:~0,-1!"
+goto :udp_trim
+:udp_trim_done
 set "UDLOG=%TMPD%\del.log"
 if exist "%UDLOG%" del /q "%UDLOG%" >nul 2>&1
 if exist "%UDP%\" (
@@ -3332,10 +3429,14 @@ if exist "%UDP%\" (
     )
     if exist "%TMPD%\empty\" rd /s /q "%TMPD%\empty" >nul 2>&1
     mkdir "%TMPD%\empty" >nul 2>&1
-    robocopy "%TMPD%\empty" "%UDP%" /MIR /XJ /SL /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >> "%UDLOG%" 2>&1
+    echo      正在删除: %~1 ^(开始 !TIME!^) ...
+    robocopy "%TMPD%\empty" "%UDP%" /MIR /XJ /SL /R:1 /W:1 /NFL /NDL /NJH /NP >> "%UDLOG%" 2>&1
     rd /s /q "\\?\%UDP%" >> "%UDLOG%" 2>&1
+    echo      删除完成: %~1 ^(结束 !TIME!^)
 ) else (
+    echo      正在删除文件: %~1 ^(开始 !TIME!^) ...
     del /f /q "%UDP%" >> "%UDLOG%" 2>&1
+    echo      删除完成: %~1 ^(结束 !TIME!^)
 )
 call :path_exists "%~1"
 if not errorlevel 1 (
@@ -3353,7 +3454,9 @@ set "UNM="
 for %%d in ("%~1") do set "UNM=%%~nxd"
 if not defined UNM exit /b
 if exist "%~1\" (
-    robocopy "%~1" "!UPBK!\!UNM!" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul 2>&1
+    echo        正在备份 %~1 ^(开始 !TIME!^) ...
+    robocopy "%~1" "!UPBK!\!UNM!" /E /XJ /R:1 /W:1 /NFL /NDL /NJH /NP
+    echo        完成 %~1 ^(结束 !TIME!^)
     if errorlevel 8 set "BKFAIL=1"
     rem  验货：判据是「东西在不在」，不是退出码（跟 :bk_add 一个口径）
     if not exist "!UPBK!\!UNM!\" set "BKFAIL=1"
@@ -3364,7 +3467,7 @@ if exist "%~1\" (
     if errorlevel 1 set "BKFAIL=1"
     if not exist "!UPBK!\!UNM!\" set "BKFAIL=1"
 )
->> "!UPBK!\备份说明.txt" echo   %~1  -^>  !UPBK!\!UNM!
+2>nul >>"!UPBK!\备份说明.txt" echo   %~1  -^>  !UPBK!\!UNM!
 exit /b
 
 
@@ -3436,7 +3539,8 @@ if not exist "%USERPROFILE%\.dsh-archive\" (
     set "UARCHOK=0"
     exit /b 1
 )
-robocopy "%USERPROFILE%\.dsh-backup" "%USERPROFILE%\.dsh-archive" /E /XJ /MOVE /R:1 /W:1 /NFL /NDL /NJH /NJS /NP >nul 2>&1
+echo      正在把备份搬到 .dsh-archive ^(开始 !TIME!^) ...
+robocopy "%USERPROFILE%\.dsh-backup" "%USERPROFILE%\.dsh-archive" /E /XJ /MOVE /R:1 /W:1 /NFL /NDL /NJH /NP
 if errorlevel 8 (
     set "UARCHOK=0"
     echo      !! 备份归档未完整完成，原目录仍可能有剩余文件。
@@ -3829,7 +3933,7 @@ set "TGREG="
 set "TGLOG=%TMPD%\tags.log"
 set "TGJSON=%TMPD%\tags.json"
 set "TGERR=%TMPD%\tags.err"
-if not exist "%TGLOG%" type nul > "%TGLOG%"
+if not exist "%TGLOG%" 2>nul 2>nul type nul > "%TGLOG%"
 echo        正在查 npm 上的版本信息 ^(最多等 45 秒^) ...
 
 rem     registry 地址只读本地 .npmrc，不联网，不会卡。
@@ -3880,7 +3984,7 @@ rem ===================================================================
 :tg_curl
 if not defined TGREG exit /b
 set "TGURL=!TGREG!/-/package/@deepseek-ai/dsh/dist-tags"
-type nul > "!TGJSON!"
+2>nul type nul > "!TGJSON!"
 call :dlog "curl 查询 dist-tags: !TGURL!"
 curl.exe -sS -L --proto "=https" --connect-timeout 8 --max-time 20 -H "Accept: application/json" "!TGURL!" -o "!TGJSON!" 2>"!TGERR!"
 if errorlevel 1 (
@@ -3913,7 +4017,7 @@ set "TGNOUT=%TMPD%\tags-npm.log"
 set "TGNERR=%TMPD%\tags-npm.err"
 set "TGPS=%TMPD%\tags-ps.log"
 set "TGTF=%TMPD%\tags-timeout.txt"
-type nul > "%TGLOG%"
+2>nul type nul > "%TGLOG%"
 if exist "%TGTF%" del /q "%TGTF%" 2>nul
 call :dlog "改用 npm dist-tag ls，硬超时 25 秒 ..."
 rem     末尾的 < nul 是为了万一 npm 想读标准输入，直接给 EOF，
@@ -4180,7 +4284,7 @@ rem     写到临时文件里用 findstr 判：别用 for /f 直接吃用户输入，
 rem     输入里带引号的话 cmd 会把它当成要执行的命令。
 rem     前面加个 x 前缀：万一内容为空，提示也不会退化成 set /p "="
 rem     （cmd 会把等号后的东西当变量名，空提示会报「命令语法不正确」）。
->"%TMPD%\pick.txt" <nul set /p "=x!PICK:~1!"
+2>nul >"%TMPD%\pick.txt" <nul set /p "=x!PICK:~1!"
 findstr /r /c:"^x[0-9]*$" "%TMPD%\pick.txt" >nul 2>&1
 if errorlevel 1 exit /b
 set "PICK=%PICK:~1%"
@@ -4201,7 +4305,9 @@ if defined LOGFILE echo   日志文件: "%LOGFILE%"
 if "%INMENU%"=="1" (
     echo.
     echo  -----------------------------------------------
-    pause
+    rem     ★ 说清楚在等什么 —— 连着几次「按任意键」很容易被当成卡死（文档 D-41）
+    echo  (按任意键回到菜单 ...)
+    pause >nul
     goto :menu
 )
 call :cleanup
